@@ -1,0 +1,66 @@
+name: Validate Release
+run-name: Validate Release ${{ inputs.version || '(daily check of the live package source)' }}
+
+# Checks a release without a Synology device (see .ci/validate-release.py):
+# - "packages": before publishing. The feed file and every .spk of a GitHub release.
+# - "live": after publishing. What repo.homebridge.io and synology.homebridge.io give to users.
+# Not checked: the installation on DSM. That needs a real Synology device.
+
+on:
+  workflow_call:
+    inputs:
+      check:
+        description: "packages or live"
+        required: true
+        type: string
+      version:
+        description: "GitHub Release tag (x.x.x)"
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      check:
+        description: "What to check"
+        required: true
+        type: choice
+        options: [packages, live]
+      version:
+        description: "GitHub Release tag (x.x.x). For live, empty means the version that is live now"
+        required: false
+        type: string
+  schedule:
+    # every day: the live package source still works
+    - cron: '20 12 * * *'
+
+permissions: {}
+
+jobs:
+  validate:
+    name: Validate (${{ inputs.check || 'live' }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check the packages of the release
+        if: inputs.check == 'packages'
+        run: |
+          : "${VERSION:?Enter the version to check}"
+          gh release download "$VERSION" --dir release --pattern '*.spk' --pattern synology-spk-repo.json
+          python3 .ci/validate-release.py packages "$VERSION" release
+
+      - name: Check what users get
+        if: inputs.check != 'packages'
+        run: |
+          if [ -z "$VERSION" ]; then
+            VERSION=$(curl -fsS --retry 3 https://repo.homebridge.io/synology-spk-repo.json | jq -er '[.[][].version] | unique | if length == 1 then .[0] else error("the live feed mixes versions") end')
+            echo "Live version: $VERSION"
+          fi
+          gh release download "$VERSION" --dir release --pattern synology-spk-repo.json
+          python3 .ci/validate-release.py live release/synology-spk-repo.json --wait 300
