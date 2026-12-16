@@ -37,3 +37,35 @@ jobs:
         AWS_EC2_METADATA_DISABLED: true
         AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
         AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+  # Uploads the same file to the Cloudflare R2 copy of repo.homebridge.io, in parallel with S3.
+  # Independent of the S3 job above: when S3 is retired, delete that job and keep this one.
+  release_r2:
+    name: Replace Release file (R2)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    # R2 is still a test copy, so a failure here must not fail the release.
+    # REMOVE this line on the day R2 becomes the live repository.
+    continue-on-error: true
+    steps:
+    - name: Download release asset
+      run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern synology-spk-repo.json
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.event.inputs.version }}
+
+    - name: Upload Repo JSON to R2
+      run: |
+        : "${R2_BUCKET:?The R2_BUCKET secret is not set in this repository}"
+        jq -e . synology-spk-repo.json
+        aws s3 cp synology-spk-repo.json "s3://$R2_BUCKET/synology-spk-repo.json" \
+          --endpoint-url "$R2_ENDPOINT" --content-type application/json
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        AWS_DEFAULT_REGION: auto
+        AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+        AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        R2_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
