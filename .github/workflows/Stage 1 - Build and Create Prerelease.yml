@@ -193,3 +193,14 @@ jobs:
 #        AWS_EC2_METADATA_DISABLED: true
 #        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
 #        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+  # Checks the packages early, before anyone installs the prerelease by hand
+  validate:
+    name: Validate Packages
+    needs: update-spk-repo
+    permissions:
+      contents: read
+    uses: ./.github/workflows/validate-release.yml
+    with:
+      check: packages
+      version: ${{ github.event.inputs.version }}

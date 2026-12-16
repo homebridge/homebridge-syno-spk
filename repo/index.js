@@ -5,15 +5,8 @@ const path = require('path');
 
 (async () => {
   const platforms = {}
-  const architectures = {
-    braswell: ['x86_64', 'apollolake', 'avoton', 'braswell', 'broadwell', 'broadwellnk', 'broadwellntb',
-      'broadwellntbap', 'bromolow', 'cedarview', 'coffeelake', 'denverton', 'geminilake', 'grantley',
-      'kvmx64', 'purley', 'skylaked', 'v1000', 'r1000'],
-    alpine: ['armv7', 'alpine', 'alpine4k'],
-    rtd1296: ['armv8', 'rtd1296', 'rtd1619b'],
-    armada37xx: ['armada37xx'],
-    armada38x: ['armada38x'],
-  }
+  // package platform -> the Synology device types it is offered to (also read by .ci/validate-release.py)
+  const architectures = require('./device-types.json');
   const spksDir = path.resolve(__dirname, 'spks');
   const spks = (await fs.readdir(spksDir)).filter(x => x.endsWith('.spk'));
 

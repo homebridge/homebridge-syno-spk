@@ -9,6 +9,32 @@ on:
         required: true
 
 jobs:
+  # Nothing goes to R2, the live repository, when one of these two fails
+  preflight:
+    name: Check the Settings
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+    - name: Every secret of the R2 job is set
+      run: |
+        [ -z "$MISSING" ] || { echo "::error::Secrets not set in this repository:$MISSING"; exit 1; }
+      env:
+        MISSING: "${{ secrets.R2_BUCKET == '' && ' R2_BUCKET' || '' }}\
+          ${{ secrets.R2_ACCESS_KEY_ID == '' && ' R2_ACCESS_KEY_ID' || '' }}\
+          ${{ secrets.R2_SECRET_ACCESS_KEY == '' && ' R2_SECRET_ACCESS_KEY' || '' }}\
+          ${{ secrets.CLOUDFLARE_ACCOUNT_ID == '' && ' CLOUDFLARE_ACCOUNT_ID' || '' }}\
+          ${{ secrets.CLOUDFLARE_API_TOKEN == '' && ' CLOUDFLARE_API_TOKEN' || '' }}\
+          ${{ secrets.CLOUDFLARE_ZONE_ID == '' && ' CLOUDFLARE_ZONE_ID' || '' }}"
+
+  validate_packages:
+    name: Validate Packages
+    permissions:
+      contents: read
+    uses: ./.github/workflows/validate-release.yml
+    with:
+      check: packages
+      version: ${{ github.event.inputs.version }}
+
   release:
     name: Replace Release file
     runs-on: ubuntu-latest
@@ -38,16 +64,14 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
         AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
-  # Uploads the same file to the Cloudflare R2 copy of repo.homebridge.io, in parallel with S3.
-  # Independent of the S3 job above: when S3 is retired, delete that job and keep this one.
+  # Uploads the file to Cloudflare R2, which serves repo.homebridge.io.
+  # Independent of the S3 job above (a fallback copy): when S3 is retired, delete that job and keep this one.
   release_r2:
     name: Replace Release file (R2)
+    needs: [preflight, validate_packages]
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # R2 is still a test copy, so a failure here must not fail the release.
-    # REMOVE this line on the day R2 becomes the live repository.
-    continue-on-error: true
     steps:
     - name: Download release asset
       run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern synology-spk-repo.json
@@ -69,3 +93,23 @@ jobs:
         AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
         R2_BUCKET: ${{ secrets.R2_BUCKET }}
         R2_ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+
+    # Without this, Cloudflare serves the old file for up to 4 hours
+    - name: Purge the Cloudflare Cache
+      run: |
+        curl -sS --retry 3 -X POST "https://api.cloudflare.com/client/v4/zones/$CLOUDFLARE_ZONE_ID/purge_cache" \
+          -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" \
+          --data '{"files":["https://repo.homebridge.io/synology-spk-repo.json"]}' | jq -e '.success or (.errors | tostring | error)'
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+
+  validate_live:
+    name: Validate What Users Get
+    needs: release_r2
+    permissions:
+      contents: read
+    uses: ./.github/workflows/validate-release.yml
+    with:
+      check: live
+      version: ${{ github.event.inputs.version }}
