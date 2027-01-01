@@ -3,13 +3,15 @@
 export HB_SERVICE_STORAGE_PATH="$(readlink -f /var/packages/homebridge/shares/homebridge)"
 NODE_BIN_PATH="/var/packages/homebridge/target/app/bin"
 
-# Use Synology's Node.js v22 package, which the package installs as a dependency
-if [ -f /var/packages/Node.js_v22/target/usr/local/bin/node ]; then
-  NODE_BIN_PATH="/var/packages/Node.js_v22/target/usr/local/bin:$NODE_BIN_PATH"
-  export HB_SERVICE_NODE_EXEC_PATH="/var/packages/Node.js_v22/target/usr/local/bin/node"
-else
-  export HB_SERVICE_NODE_EXEC_PATH="/var/packages/homebridge/target/app/bin/node"
-fi
+# Use the newest installed Synology Node.js package - v22 is installed as a dependency, v26 is the user's choice
+export HB_SERVICE_NODE_EXEC_PATH="/var/packages/homebridge/target/app/bin/node"
+for node_pkg in Node.js_v26 Node.js_v22; do
+  if [ -f "/var/packages/$node_pkg/target/usr/local/bin/node" ]; then
+    NODE_BIN_PATH="/var/packages/$node_pkg/target/usr/local/bin:$NODE_BIN_PATH"
+    export HB_SERVICE_NODE_EXEC_PATH="/var/packages/$node_pkg/target/usr/local/bin/node"
+    break
+  fi
+done
 
 export HB_SERVICE_EXEC_PATH="/var/packages/homebridge/target/app/lib/node_modules/homebridge-config-ui-x/dist/bin/hb-service.js"
 
