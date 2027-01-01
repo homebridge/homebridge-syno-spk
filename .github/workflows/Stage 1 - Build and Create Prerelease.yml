@@ -50,6 +50,8 @@ jobs:
             #### Dependencies
 
             This package uses the Node.js v22 package supplied by Synology. Package Center installs it for you if you do not have it.
+
+            To use Node.js v26, also install the Node.js v26 package from Package Center. Then stop the Homebridge package in Package Center and run it again. The first start can take several minutes, because the plugins with native modules are rebuilt. To go back to v22, stop the Homebridge package, uninstall the Node.js v26 package, and run the Homebridge package again.
             
             #### Add the Homebridge Synology Package Source:
 

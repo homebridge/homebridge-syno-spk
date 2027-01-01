@@ -34,6 +34,13 @@ This package will deploy Homebridge and the Homebridge UI natively on your Synol
 
 This package uses the Node.js v22 package supplied by Synology. Package Center installs it for you if you do not have it. Synology only offers it on DSM 7.2 and newer.
 
+To use Node.js v26:
+
+1. Install the Node.js v26 package from Package Center. Keep the v22 package, because this package depends on it.
+2. In Package Center, stop the Homebridge package and run it again. A restart from the Homebridge UI is not enough.
+
+*The first start after a change of the Node.js version can take several minutes, because the plugins with native modules are rebuilt. To go back to v22, stop the Homebridge package, uninstall the Node.js v26 package, and run the Homebridge package again.*
+
 #### Add the Homebridge Package Source:
 
 1. Open Package Center in DSM and select `Settings`.
