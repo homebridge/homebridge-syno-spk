@@ -38,6 +38,12 @@ if [ ! -e "$HB_SERVICE_STORAGE_PATH/package.json" ]; then
   echo "{ \"dependencies\": { \"homebridge\": \"$HOMEBRIDGE_VERSION\" }}" | jq . > "$HB_SERVICE_STORAGE_PATH/package.json"
 fi
 
+# on a new install, save which Node.js version the plugins are built for (see start.sh)
+if [ ! -e "$HB_SERVICE_STORAGE_PATH/node_modules" ]; then
+  mkdir -p "$HB_SERVICE_STORAGE_PATH/node_modules"
+  "$HB_SERVICE_NODE_EXEC_PATH" -p process.versions.modules > "$HB_SERVICE_STORAGE_PATH/node_modules/.node-module-version"
+fi
+
 # install plugins
 echo "Installing plugins, please wait..."
 npm --prefix "$HB_SERVICE_STORAGE_PATH" install
