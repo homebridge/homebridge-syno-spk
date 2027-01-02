@@ -112,7 +112,8 @@ jobs:
             SPK_ARCH: armv7
             NODE_ARCH: armv7l
 
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: sudo on Ubuntu 26.04 ignores -E, so the scripts below do not get their settings
+    runs-on: ubuntu-24.04
 
     steps:
     - uses: actions/checkout@v4
